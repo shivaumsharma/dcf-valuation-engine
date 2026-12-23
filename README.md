@@ -83,6 +83,8 @@ An earlier version measured agreement with analyst price targets. I dropped that
 
 Not investment advice.
 
+Assisted by Claude.
+
 ## License
 
 [MIT](LICENSE)
