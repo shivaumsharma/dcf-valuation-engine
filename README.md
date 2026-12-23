@@ -1,90 +1,88 @@
-# dcf-valuation-engine
+# DCF Valuation Engine
 
-A Python-based Discounted Cash Flow (DCF) valuation engine that computes intrinsic stock value using real financial data. Includes automated data fetching, cash flow projection, sensitivity analysis, and visualization for investment decision support.
+Estimates what a stock is worth from its free cash flow, runs a Monte Carlo simulation around the assumptions, and labels it undervalued, fairly valued or overvalued. It has a Streamlit app and works for US and Indian (`.NS`) tickers, with data from `yfinance`.
 
-Example Output
+**Status:** the engine and app work. The predictions are not validated yet: 85 calls were logged on 8 July 2026 and can be graded from January 2027.
 
-Ticker: MSFT  
-Current Price: $420.15  
-Intrinsic Value: $381.72  
-Verdict: Overvalued (-9.1%)
+## Example
 
-Sensitivity Analysis
+MSFT, as logged in `calls_log.csv` on 8 July 2026:
 
-Discount Rate → Intrinsic Value
+| | |
+|---|---|
+| Price | $388.84 |
+| DCF value | $202.12 |
+| Monte Carlo mean | $231.60 |
+| Verdict | Overvalued |
 
-8% → $452.30  
-9% → $412.85  
-10% → $381.72  
-11% → $354.10  
-12% → $329.55
+DCF value at other discount rates, with the same inputs (3.2% growth, 2.5% terminal growth):
 
-## Validation methodology
+| Discount rate | 7% | 8% | 9% | 10% | 11% |
+|---|---|---|---|---|---|
+| Value per share | $220.24 | $178.94 | $150.35 | $129.38 | $113.36 |
 
-Earlier versions of this project validated on 20 hand-picked stocks and
-reported "% agreement with analyst price targets" as an accuracy number.
-Two problems with that: n=20 is too small to support a directional-accuracy
-claim, and agreement-with-analysts measures agreement with other humans,
-not correctness — it says nothing about whether the valuation call was
-actually right.
+## How it works
 
-The validation pipeline now:
+1. Takes the latest free cash flow and its historical growth rate.
+2. Sets the discount rate from beta (4% + 3% × beta, with beta kept between 0.8 and 2.0).
+3. Projects five years of cash flow, adds a Gordon Growth terminal value, and adjusts for net cash.
+4. Repeats this thousands of times with varied growth, discount and terminal rates.
+5. Compares the price with the simulated mean to give a verdict.
 
-- Runs against a **100-stock universe** (`universe.py`) spanning US and
-  Indian large caps across sectors, instead of 20 tickers.
-- Grades every verdict against **realized forward price movement**
-  (`backtest_engine.py`), not analyst consensus. A call is graded
-  UNDERVALUED/OVERVALUED/FAIRLY VALUED based on what the stock actually
-  did over the following ~6 months, using a ±5% band to define "moved".
-- Reports a **confusion matrix and per-class precision/recall/F1**
-  (`ml_classifier_metrics.json`, `backtest_report.txt`) instead of one
-  blended accuracy number, so it's visible which class the model is
-  actually good at calling.
+The app also has a batch screener for ranking several tickers.
 
-Two ways to produce that realized-return ground truth are included:
+## Run it
 
-1. **Walk-forward (rigorous):** `python backtest_engine.py generate` logs
-   today's verdict + price for every ticker to `calls_log.csv`. Run
-   `python backtest_engine.py evaluate` again ≥6 months later to grade
-   those calls against what actually happened. This is a genuine backtest;
-   it just takes 6 months to mature, like any real forward-test would.
-2. **Historical demo (approximation, for an immediate report):**
-   `python backtest_engine.py demo` uses a price from ~6 months ago as the
-   "call price" and today's price as the outcome, but reuses *today's*
-   fundamentals to generate the verdict, since yfinance's free tier doesn't
-   expose point-in-time historical financials. Useful to sanity-check the
-   pipeline now; the walk-forward result is the one to cite as a metric.
+Python 3.10 or later.
 
-## Where the ML is
+```bash
+git clone https://github.com/shivaumsharma/dcf-valuation-engine.git
+cd dcf-valuation-engine
+pip install -r requirements.txt
+streamlit run app.py
+```
 
-The original pipeline was DCF math + Monte Carlo sampling + an if/else
-threshold — solid quant finance engineering, but no learned model
-anywhere. The threshold step has been replaced with a trained classifier:
+## Results so far
 
-- **Features** (`feature_engineering.py`): growth rate, discount rate,
-  beta, revenue growth, FCF yield, DCF/price and Monte-Carlo-mean/price
-  ratios, MC dispersion, probability-undervalued, net-cash/price, and
-  margin vs. the old threshold — all things the pipeline already computed
-  and previously threw away after one comparison.
-- **Models** (`ml_classifier.py`): a Logistic Regression baseline compared
-  against XGBoost, evaluated with stratified k-fold cross-validation plus
-  a held-out test set.
-- **Labels:** the realized forward-return outcome from the backtest above
-  — so the backtest isn't just a report, it's the training set.
-- **Training:** `python train_classifier.py` (reads `evaluated_calls.csv`,
-  writes `valuation_classifier.joblib` + `ml_classifier_metrics.json`).
-- The Streamlit app (`app.py`) shows the ML verdict + model confidence
-  alongside the original threshold verdict once a model has been trained,
-  and flags when the two disagree.
+Everything here comes from a rough test, not a real backtest. It pairs prices from about six months earlier with **today's** company data, because `yfinance` does not provide past fundamentals. The model therefore sees information that was not available at the time, which can make it look better than it is.
 
-Resume bullet this supports:
+**DCF verdicts:** 37.6% correct on 85 stocks. Always answering "undervalued" would have scored 52.9%.
 
-> Replaced threshold-based valuation classification with a gradient-boosted
-> classifier (XGBoost) trained on fundamentals + DCF-derived features,
-> validated via walk-forward backtesting against realized 6-month forward
-> returns (not analyst consensus) across a 100-stock universe, with
-> per-class precision/recall/F1 reported alongside overall accuracy.
+**Classifier**, trained on 84 of the same rows:
 
-Note the metrics need `evaluate_calls()` to actually mature (or the demo
-run) before they're real numbers — don't put a specific F1/accuracy figure
-on the resume until `ml_classifier_metrics.json` exists and n ≥ ~40-50.
+| Model | 5-fold CV accuracy | CV macro F1 | Held-out accuracy (21 stocks) |
+|---|---|---|---|
+| Logistic regression (selected) | 62% ± 9% | 0.46 | 76% |
+| XGBoost | 44% ± 8% | 0.30 | 67% |
+
+Always answering "undervalued" scores 52% on these rows. Logistic regression got none of the three fairly valued stocks in the held-out set right. With this little data, neither model is reliable.
+
+Sources: `backtest_report_demo.txt` and `ml_classifier_metrics.json`.
+
+## The real test
+
+`python backtest_engine.py generate` records today's verdict and price for the stocks in `universe.py`. At least six months later, `python backtest_engine.py evaluate` grades them against what the price did, counting a move within ±5% as fairly valued. `python train_classifier.py` can then retrain on those results.
+
+An earlier version measured agreement with analyst price targets. I dropped that because agreeing with analysts does not make a call correct. The old output is kept in `validation_results.csv`.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `app.py` | Streamlit app |
+| `dcf_engine.py` | Data fetch, DCF, Monte Carlo, sensitivity |
+| `backtest_engine.py` | Logs calls and grades them |
+| `feature_engineering.py`, `ml_classifier.py`, `train_classifier.py` | Classifier |
+| `universe.py` | The 100 stocks used for testing |
+
+## Limits
+
+- Very sensitive to the discount rate, as the table above shows.
+- Weak for companies with negative or uneven free cash flow, and for banks.
+- No automated tests yet.
+
+Not investment advice.
+
+## License
+
+[MIT](LICENSE)
