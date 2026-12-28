@@ -10,7 +10,7 @@
 #
 #  A) WALK-FORWARD (the methodologically correct one):
 #     `generate_calls()` logs today's verdict + price for every ticker
-#     in the universe to calls_log.csv. Run this once now.
+#     in the universe to results/calls_log.csv. Run this once now.
 #     `evaluate_calls()` is run again >= 6 months later: it looks up
 #     each ticker's CURRENT price, computes the realized return since
 #     the call, and grades the original verdict against it. This is a
@@ -47,9 +47,13 @@ from sklearn.metrics import classification_report, confusion_matrix
 from feature_engineering import compute_features_for_ticker, FEATURE_COLUMNS
 from universe import FULL_UNIVERSE
 
-CALLS_LOG_PATH = "calls_log.csv"
-EVALUATED_PATH = "evaluated_calls.csv"
-REPORT_PATH = "backtest_report.txt"
+# Calls, graded calls and reports all live in results/.
+RESULTS_DIR = "results"
+CALLS_LOG_PATH = os.path.join(RESULTS_DIR, "calls_log.csv")
+EVALUATED_PATH = os.path.join(RESULTS_DIR, "evaluated_calls.csv")
+REPORT_PATH = os.path.join(RESULTS_DIR, "backtest_report.txt")
+DEMO_EVALUATED_PATH = os.path.join(RESULTS_DIR, "evaluated_calls_demo.csv")
+DEMO_REPORT_PATH = os.path.join(RESULTS_DIR, "backtest_report_demo.txt")
 
 REALIZED_MARGIN = 0.05     # +/-5% forward move defines "right" direction
 LABELS = ["UNDERVALUED", "FAIRLY VALUED", "OVERVALUED"]
@@ -86,6 +90,7 @@ def generate_calls(tickers: list[str] = None, log_path: str = CALLS_LOG_PATH,
     else:
         combined = new_df
 
+    os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
     combined.to_csv(log_path, index=False)
     print(f"\nLogged {len(new_df)} calls -> {log_path} "
           f"({len(combined)} total rows on file)")
@@ -156,6 +161,7 @@ def evaluate_calls(log_path: str = CALLS_LOG_PATH, min_age_days: int = 182,
         })
 
     evaluated = pd.DataFrame(rows)
+    os.makedirs(RESULTS_DIR, exist_ok=True)
     evaluated.to_csv(EVALUATED_PATH, index=False)
     _write_report(evaluated)
     print(f"\nEvaluated {len(evaluated)} calls -> {EVALUATED_PATH}, {REPORT_PATH}")
@@ -205,12 +211,13 @@ def historical_demo_backtest(tickers: list[str] = None, months_back: int = 6,
             print(f"  [skip] {ticker}: {exc}")
 
     evaluated = pd.DataFrame(rows)
-    evaluated.to_csv("evaluated_calls_demo.csv", index=False)
-    _write_report(evaluated, report_path="backtest_report_demo.txt",
+    os.makedirs(RESULTS_DIR, exist_ok=True)
+    evaluated.to_csv(DEMO_EVALUATED_PATH, index=False)
+    _write_report(evaluated, report_path=DEMO_REPORT_PATH,
                    header="HISTORICAL DEMO BACKTEST (approximation -- see docstring; "
                           "do not cite this number, use the walk-forward result instead)")
-    print(f"\nDemo-evaluated {len(evaluated)} calls -> evaluated_calls_demo.csv, "
-          f"backtest_report_demo.txt")
+    print(f"\nDemo-evaluated {len(evaluated)} calls -> {DEMO_EVALUATED_PATH}, "
+          f"{DEMO_REPORT_PATH}")
     return evaluated
 
 

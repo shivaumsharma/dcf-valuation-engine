@@ -5,7 +5,7 @@
 #  with an actual trained, evaluated ML classifier -- the "where's
 #  the ML" fix.
 #
-#  Training data = evaluated_calls.csv (or evaluated_calls_demo.csv),
+#  Training data = results/evaluated_calls.csv (or results/evaluated_calls_demo.csv),
 #  produced by backtest_engine.py: features captured at call time,
 #  labeled with the REALIZED forward-return outcome (not analyst
 #  consensus). So the two feedback items are wired together on
@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 
 import joblib
 import numpy as np
@@ -78,7 +79,7 @@ class LabelEncodedXGB(BaseEstimator, ClassifierMixin):
 
 LABELS = ["UNDERVALUED", "FAIRLY VALUED", "OVERVALUED"]
 MODEL_PATH = "valuation_classifier.joblib"
-METRICS_PATH = "ml_classifier_metrics.json"
+METRICS_PATH = os.path.join("results", "ml_classifier_metrics.json")
 
 MIN_ROWS_FOR_TRAINING = 40  # below this, cross-val folds get unstable
 
@@ -245,9 +246,9 @@ def predict_verdict(feature_row: dict) -> dict | None:
 
 def main():
     parser = argparse.ArgumentParser(description="Train/evaluate the ML valuation classifier")
-    parser.add_argument("--data", default="evaluated_calls.csv",
+    parser.add_argument("--data", default=os.path.join("results", "evaluated_calls.csv"),
                          help="Path to evaluated calls CSV from backtest_engine.py "
-                              "(use evaluated_calls_demo.csv for the historical demo set)")
+                              "(use results/evaluated_calls_demo.csv for the historical demo set)")
     args = parser.parse_args()
 
     df = load_training_data(args.data)
@@ -276,6 +277,7 @@ def main():
 
     final_model = train_final_model_on_all_data(df, best_name)
 
+    os.makedirs(os.path.dirname(METRICS_PATH), exist_ok=True)
     with open(METRICS_PATH, "w") as f:
         json.dump({
             "n_rows": len(df),

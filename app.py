@@ -194,8 +194,8 @@ with tab1:
                 # ML classifier verdict (optional, shown alongside the
                 # threshold verdict once a model has been trained via
                 # `python backtest_engine.py generate/evaluate` then
-                # `python train_classifier.py`). Backtest report at
-                # backtest_report.txt documents how this was validated.
+                # `python train_classifier.py`). The backtest report in
+                # results/backtest_report_demo.txt documents how this was validated.
                 # ---------------------------------------------------
                 st.subheader("🤖 ML Classifier Verdict")
 
@@ -213,7 +213,7 @@ with tab1:
                             st.caption(
                                 f"Model: {ml_result['model_name']} — trained on realized "
                                 f"forward-return outcomes, not analyst consensus. "
-                                f"See backtest_report.txt for held-out precision/recall/F1."
+                                f"See results/backtest_report_demo.txt for held-out precision/recall/F1."
                             )
                             if ml_result["verdict"] != valuation["verdict"]:
                                 st.info(

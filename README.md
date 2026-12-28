@@ -6,7 +6,7 @@ Estimates what a stock is worth from its free cash flow, runs a Monte Carlo simu
 
 ## Example
 
-MSFT, as logged in `calls_log.csv` on 8 July 2026:
+MSFT, as logged in `results/calls_log.csv` on 8 July 2026:
 
 | | |
 |---|---|
@@ -57,13 +57,13 @@ Everything here comes from a rough test, not a real backtest. It pairs prices fr
 
 Always answering "undervalued" scores 52% on these rows. Logistic regression got none of the three fairly valued stocks in the held-out set right. With this little data, neither model is reliable.
 
-Sources: `backtest_report_demo.txt` and `ml_classifier_metrics.json`.
+Sources: `results/backtest_report_demo.txt` and `results/ml_classifier_metrics.json`.
 
 ## The real test
 
 `python backtest_engine.py generate` records today's verdict and price for the stocks in `universe.py`. At least six months later, `python backtest_engine.py evaluate` grades them against what the price did, counting a move within ±5% as fairly valued. `python train_classifier.py` can then retrain on those results.
 
-An earlier version measured agreement with analyst price targets. I dropped that because agreeing with analysts does not make a call correct. The old output is kept in `validation_results.csv`.
+An earlier version measured agreement with analyst price targets. I dropped that because agreeing with analysts does not make a call correct. The old output is kept in `results/validation_results.csv`.
 
 ## Files
 
@@ -74,6 +74,8 @@ An earlier version measured agreement with analyst price targets. I dropped that
 | `backtest_engine.py` | Logs calls and grades them |
 | `feature_engineering.py`, `ml_classifier.py`, `train_classifier.py` | Classifier |
 | `universe.py` | The 100 stocks used for testing |
+| `results/` | Logged calls, graded calls, backtest reports and classifier metrics |
+| `notebooks/validation.ipynb` | The earlier check against analyst price targets |
 
 ## Limits
 
